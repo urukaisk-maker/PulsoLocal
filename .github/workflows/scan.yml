@@ -54,7 +54,7 @@ jobs:
               cat "$RUNNER_TEMP/trivy.log" >&2
               detalle=$(grep -E 'FATAL|docker:|^Error' "$RUNNER_TEMP/trivy.log" | tail -1 || true)
               printf '::error::No se pudo escanear %s. %s\n' "$image" "${detalle//%/%25}"
-              printf '| `%s` | Error de escaneo | — |\n' "$image" >> "$GITHUB_STEP_SUMMARY"
+              printf '| %s | Error de escaneo | — |\n' "$image" >> "$GITHUB_STEP_SUMMARY"
               status=1
               continue
             fi
@@ -67,11 +67,11 @@ jobs:
               while IFS= read -r hallazgo; do
                 printf '::notice::%s (CVE, paquete, instalada, corregida, objetivo): %s\n' "$image" "${hallazgo//%/%25}"
               done < <(jq -r '.Results[]? | .Target as $target | .Vulnerabilities[]? | select(.Severity == "CRITICAL") | [.VulnerabilityID, .PkgName, .InstalledVersion, (.FixedVersion // ""), $target] | @tsv' "$RUNNER_TEMP/trivy.json")
-              printf '| `%s` | Bloqueada | %s |\n' "$image" "$criticas" >> "$GITHUB_STEP_SUMMARY"
+              printf '| %s | Bloqueada | %s |\n' "$image" "$criticas" >> "$GITHUB_STEP_SUMMARY"
               status=1
             else
               printf '::notice::Sin críticas en %s\n' "$image"
-              printf '| `%s` | Sin críticas | — |\n' "$image" >> "$GITHUB_STEP_SUMMARY"
+              printf '| %s | Sin críticas | — |\n' "$image" >> "$GITHUB_STEP_SUMMARY"
             fi
           done < "$RUNNER_TEMP/pulso-images"
           exit "$status"
