@@ -10,7 +10,7 @@ compose="$(dirname -- "${BASH_SOURCE[0]}")/compose.sh"
 mkdir -p -- "$2"
 archive=$(mktemp -- "$2/pulsolocal-$1-$(date -u +%Y%m%dT%H%M%SZ)-XXXXXX.dump.part")
 trap 'rm -f -- "$archive"' EXIT
-"$compose" "$1" exec -T --user postgres postgres pg_dump -U postgres -Fc pulsolocal > "$archive"
+"$compose" "$1" exec -T --user postgres postgres pg_dump -U postgres --lock-wait-timeout=10s -Fc pulsolocal > "$archive"
 # Comprueba que el catálogo del dump es legible antes de publicar la copia.
 "$compose" "$1" exec -T --user postgres postgres pg_restore --list < "$archive" > /dev/null
 final=${archive%.part}

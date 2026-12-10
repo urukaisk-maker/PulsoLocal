@@ -1,8 +1,5 @@
 services:
   gateway:
-    restart: unless-stopped
-    mem_limit: 256m
-    cpus: 0.5
     ports:
       - '80:80'
       - '443:443'
@@ -16,15 +13,7 @@ services:
       - ../config/proxy/routes.caddy:/etc/caddy/routes.caddy:ro
 
   directus:
-    restart: unless-stopped
-    mem_limit: 1280m
-    cpus: 1.0
     environment:
       PUBLIC_URL: https://${CMS_HOST:?Configura CMS_HOST}
       SESSION_COOKIE_SECURE: 'true'
       REFRESH_TOKEN_COOKIE_SECURE: 'true'
-
-  postgres:
-    restart: unless-stopped
-    mem_limit: 1280m
-    cpus: 1.0

@@ -1,6 +1,18 @@
+x-runtime: &runtime
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options:
+      max-size: '10m'
+      max-file: '3'
+
 services:
   gateway:
+    <<: *runtime
+    mem_limit: 256m
+    cpus: 0.5
     image: caddy:2.11.9-alpine
+    user: "65534:65534"
     networks: [public_net, app_net]
     read_only: true
     cap_drop: [ALL]
@@ -18,6 +30,9 @@ services:
       retries: 5
 
   directus:
+    <<: *runtime
+    mem_limit: 1280m
+    cpus: 1.0
     image: directus/directus:12.7.0
     depends_on:
       postgres:
@@ -56,6 +71,9 @@ services:
       retries: 12
 
   postgres:
+    <<: *runtime
+    mem_limit: 1280m
+    cpus: 1.0
     image: postgis/postgis:17-3.7
     environment:
       POSTGRES_DB: pulsolocal

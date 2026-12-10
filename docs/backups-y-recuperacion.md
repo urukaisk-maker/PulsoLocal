@@ -19,7 +19,7 @@ Configura en el VPS una tarea diaria para ejecutar el script y replicar la copia
 
 ## Simulacro trimestral
 
-Usa un host o una instancia **desechable y aislada** con la misma versión de Postgres y PostGIS. No restaures un volcado con datos personales en el desarrollo o staging compartidos. Aprovisiona el mismo rol `directus_app` con el Compose de destino, arrancando sólo el servicio `postgres`, y comprueba que está sano antes de restaurar. El siguiente comando crea una base nueva y no sobrescribe una existente:
+Usa un host o una instancia **desechable y aislada** con la misma versión de Postgres y PostGIS. No restaures un volcado con datos personales en el desarrollo o staging compartidos. Aprovisiona el mismo rol `directus_app` con el Compose de destino, arrancando sólo el servicio `postgres`, y comprueba que está sano antes de restaurar. El siguiente comando valida el catálogo antes de crear una base nueva, no sobrescribe una existente y quita el permiso `CONNECT` a `PUBLIC` antes de abrir conexiones. Restaura sólo archivos de confianza: se ejecutan como administrador PostgreSQL.
 
 ```bash
 ./scripts/compose.sh dev up -d --wait postgres
@@ -28,4 +28,4 @@ Usa un host o una instancia **desechable y aislada** con la misma versión de Po
   psql -U postgres -d pulsolocal_restore -c 'SELECT estado, count(*) FROM noticias GROUP BY estado;'
 ```
 
-Si falla la restauración, la base nueva queda para diagnóstico; usa otro nombre permitido o elimina la base de prueba una vez revisada. Para un simulacro completo, conecta una instancia **aislada** de Directus a la base restaurada, recupera los archivos asociados si los hay y revisa acceso editorial, registros públicos e imágenes. No valides contraseñas de usuarios reales en un entorno compartido. Registra fecha, revisión, copia, tiempo, retraso de datos y resultado (sin secretos); elimina la copia de prueba según retención. En un incidente real, cambia tráfico sólo tras verificar la restauración, los permisos y la rotación de credenciales si procede.
+Si falla la restauración, la base nueva queda para diagnóstico; usa otro nombre permitido o elimina la base de prueba una vez revisada. Para un simulacro completo, concede `CONNECT` explícitamente al rol de Directus en esa base de prueba y conecta una instancia **aislada** a ella, recupera los archivos asociados si los hay y revisa acceso editorial, registros públicos e imágenes. No valides contraseñas de usuarios reales en un entorno compartido. Registra fecha, revisión, copia, tiempo, retraso de datos y resultado (sin secretos); elimina la copia de prueba según retención. En un incidente real, cambia tráfico sólo tras verificar la restauración, los permisos y la rotación de credenciales si procede.
