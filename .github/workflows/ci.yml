@@ -52,13 +52,16 @@ jobs:
             cat "$RUNNER_TEMP/publicacion.log"
             while IFS= read -r line; do
               printf '::error::%s\n' "${line//%/%25}"
-            done < <(grep -E '^(AssertionError|TypeError):' "$RUNNER_TEMP/publicacion.log" | head -5)
+            done < <(grep -E '^(AssertionError|TypeError|Error|AggregateError)' "$RUNNER_TEMP/publicacion.log" | head -5)
             exit 1
           fi
           db=(./scripts/compose.sh dev exec -T --user postgres postgres)
-          test "$("${db[@]}" psql -U postgres -d pulsolocal -Atc 'SELECT PostGIS_Version()' | cut -d. -f1)" = 3
-          test "$("${db[@]}" psql -U postgres -d pulsolocal -Atc "SELECT rolsuper FROM pg_roles WHERE rolname='directus_app'")" = f
-          test "$(docker inspect --format '{{len .HostConfig.PortBindings}}' "$(./scripts/compose.sh dev ps -q postgres)")" = 0
+          test "$("${db[@]}" psql -U postgres -d pulsolocal -Atc 'SELECT PostGIS_Version()' | cut -d. -f1)" = 3 \
+            || { echo '::error::PostGIS no disponible con la versión esperada'; exit 1; }
+          test "$("${db[@]}" psql -U postgres -d pulsolocal -Atc "SELECT rolsuper FROM pg_roles WHERE rolname='directus_app'")" = f \
+            || { echo '::error::No se encontró el rol de Directus sin privilegios elevados'; exit 1; }
+          test "$(docker inspect --format '{{len .HostConfig.PortBindings}}' "$(./scripts/compose.sh dev ps -q postgres)")" = 0 \
+            || { echo '::error::PostgreSQL publica puertos'; exit 1; }
       - name: Probar copia y restauración en base separada
         run: |
           archivo=$(./scripts/backup-postgres.sh dev "$RUNNER_TEMP/pulso-backup")

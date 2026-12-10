@@ -13,7 +13,11 @@ async function directus(path, body) {
     headers,
     body: JSON.stringify(body),
   });
-  assert.ok(res.ok, `${path}: HTTP ${res.status}`);
+  if (!res.ok) {
+    const payload = await res.json().catch(() => null);
+    const code = payload?.errors?.[0]?.extensions?.code;
+    assert.fail(`${path}: HTTP ${res.status}${code ? ` (${code})` : ''}`);
+  }
   return (await res.json()).data;
 }
 
@@ -54,7 +58,7 @@ const publicado = await directus('/items/noticias', {
 await directus('/items/noticias', { ...base, titulo: 'Artículo pendiente', estado: 'borrador' });
 
 const cmsPublico = await fetch(`${cms}/items/noticias?fields=*`);
-assert.equal(cmsPublico.status, 200);
+assert.equal(cmsPublico.status, 200, 'Lectura anónima de noticias en Directus');
 const { data: resultadosCms } = await cmsPublico.json();
 assert.deepEqual(resultadosCms.map(({ id }) => id), [publicado.id]);
 assert.equal('nota_interna' in resultadosCms[0], false);
@@ -62,7 +66,7 @@ assert.equal('nota_interna' in resultadosCms[0], false);
 const resultado = await fetch(`${web}/api/noticias?fields=*&limit=0&access_token=${encodeURIComponent(token)}`, {
   headers: { Authorization: `Bearer ${token}`, Cookie: `directus_session_token=${token}` },
 });
-assert.equal(resultado.status, 200);
+assert.equal(resultado.status, 200, 'Lectura de noticias desde Caddy');
 assert.match(resultado.headers.get('content-security-policy'), /frame-ancestors 'none'/);
 assert.deepEqual((await resultado.json()).data, [{ id: publicado.id, titulo: publicado.titulo, ...base }]);
 console.log('OK: portal, API de sólo lectura y moderación de borradores');
