@@ -70,7 +70,8 @@ services:
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     healthcheck:
-      test: [CMD, node, -e, "fetch('http://127.0.0.1:8055/server/health').then(r => { if (!r.ok) process.exit(1) }).catch(() => process.exit(1))"]
+      # /server/health exige sesión en Directus 12. PostgreSQL tiene su propia sonda.
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:8055/server/ping').then(async r => { if (!r.ok || await r.text() !== 'pong') process.exit(1) }).catch(() => process.exit(1))"]
       interval: 10s
       timeout: 5s
       start_period: 60s
