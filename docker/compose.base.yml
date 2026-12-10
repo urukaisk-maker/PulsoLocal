@@ -49,6 +49,12 @@ services:
       ADMIN_PASSWORD: ${DIRECTUS_ADMIN_PASSWORD:?Completa DIRECTUS_ADMIN_PASSWORD}
       CORS_ENABLED: 'false'
       TELEMETRY: 'false'
+      # Directus exige el límite por IP para poder activar el global.
+      # Sólo Caddy acepta tráfico público y limpia X-Forwarded-For.
+      IP_TRUST_PROXY: '1'
+      RATE_LIMITER_ENABLED: 'true'
+      RATE_LIMITER_POINTS: 50
+      RATE_LIMITER_DURATION: 1
       RATE_LIMITER_GLOBAL_ENABLED: 'true'
       RATE_LIMITER_GLOBAL_POINTS: 300
       RATE_LIMITER_GLOBAL_DURATION: 1
