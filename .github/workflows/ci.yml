@@ -34,17 +34,14 @@ jobs:
         run: |
           for entorno in dev staging prod; do
             ./scripts/compose.sh "$entorno" config -q
+            ./scripts/compose.sh "$entorno" config --format json | python3 scripts/validar-compose.py "$entorno"
             ./scripts/compose.sh "$entorno" run --rm --no-deps gateway caddy validate --config /etc/caddy/Caddyfile
           done
-          bash -n scripts/compose.sh
-          bash -n scripts/backup-postgres.sh
-          bash -n scripts/verificar-copia.sh
-          bash -n config/postgres/20-directus-role.sh
-          node --check frontend/noticias.js
       - name: Probar arranque, publicación y red
         run: |
           ./scripts/compose.sh dev up -d --wait --wait-timeout 240
           set -a
+          # shellcheck disable=SC1091
           source "$PULSO_ENV_FILE"
           set +a
           node scripts/test-integracion.mjs
@@ -57,7 +54,23 @@ jobs:
           archivo=$(./scripts/backup-postgres.sh dev "$RUNNER_TEMP/pulso-backup")
           db=(./scripts/compose.sh dev exec -T --user postgres postgres)
           ./scripts/verificar-copia.sh dev "$archivo" pulsolocal_restore
-          test "$("${db[@]}" psql -U postgres -d pulsolocal_restore -Atc 'SELECT count(*) FROM noticias')" = 2
+          test "$("${db[@]}" psql -U postgres -d pulsolocal_restore -Atc \
+            'SELECT estado FROM noticias ORDER BY estado')" = $'borrador\npublicado'
+          test "$("${db[@]}" psql -U postgres -d pulsolocal_restore -Atc \
+            "SELECT tableowner FROM pg_tables WHERE schemaname = 'public' AND tablename = 'noticias'")" = directus_app
+          test "$("${db[@]}" psql -U postgres -d postgres -Atc \
+            "SELECT has_database_privilege('directus_app','pulsolocal_restore','CONNECT')")" = f
+          if ./scripts/verificar-copia.sh dev "$archivo" pulsolocal_restore; then
+            echo 'La restauración no debe sobrescribir una base existente.' >&2
+            exit 1
+          fi
+          printf 'no es un archivo de PostgreSQL\n' > "$RUNNER_TEMP/pulso-corrupt.dump"
+          if ./scripts/verificar-copia.sh dev "$RUNNER_TEMP/pulso-corrupt.dump" pulsolocal_restore_corrupt; then
+            echo 'No se debe aceptar una copia inválida.' >&2
+            exit 1
+          fi
+          test "$("${db[@]}" psql -U postgres -d postgres -Atc \
+            "SELECT count(*) FROM pg_database WHERE datname = 'pulsolocal_restore_corrupt'")" = 0
       - name: Mostrar diagnóstico si falla
         if: failure()
         run: ./scripts/compose.sh dev logs --tail 80

@@ -12,7 +12,7 @@ Usa hosts `amd64` independientes para staging y producción (ambos usan los puer
 
 ## GitHub Actions
 
-`Validar Pulso Local` comprueba configuraciones y prueba publicación, permisos y restauración. `Escanear imágenes` informa de vulnerabilidades; revisa los resultados antes de aprobar, ya que el flujo informativo no bloquea por CVE. Inicia Renovate desde su integración si se desea gestionar PR de dependencias. Las etiquetas `vX.Y.Z` generan una Release con notas automáticas, sin compilar imágenes. El changelog del repositorio se edita al preparar la versión.
+`Validar Pulso Local` comprueba configuraciones y prueba publicación, permisos y restauración. `Lint y secretos` revisa los workflows y scripts y escanea el historial con Gitleaks. `Escanear imágenes` informa de vulnerabilidades altas y bloquea si encuentra alguna crítica; configura los checks requeridos en la protección de rama. Inicia Renovate desde su integración si se desea gestionar PR de dependencias. Las etiquetas `vX.Y.Z` generan una Release con notas automáticas, sin compilar imágenes. El changelog del repositorio se edita al preparar la versión.
 
 La rama por defecto actual es `master`. Protégela con revisión y el check de validación. Si el equipo decide adoptar `main`, actualiza la configuración de GitHub como una tarea aparte. Crea los entornos `staging` y `production`; configura revisores requeridos, restricciones de origen y secretos antes de añadir trabajos de despliegue. No hay secretos de servidor ni acceso remoto aprovisionados por estos workflows.
 

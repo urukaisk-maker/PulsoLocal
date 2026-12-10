@@ -2,7 +2,6 @@ name: Escanear imágenes
 
 on:
   pull_request:
-    paths: ['docker/**', '.github/workflows/scan.yml']
   schedule:
     - cron: '34 4 * * 2'
   workflow_dispatch:
@@ -13,25 +12,32 @@ permissions:
 jobs:
   images:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Obtener lista de imágenes
+      - name: Obtener referencias de los tres entornos
         run: |
-          env POSTGRES_PASSWORD=demo DIRECTUS_DB_PASSWORD=demo DIRECTUS_SECRET=demo \
-            DIRECTUS_ADMIN_EMAIL=ci@example.org DIRECTUS_ADMIN_PASSWORD=demo \
-            docker compose --env-file .env.example -f docker/compose.base.yml config --images > "$RUNNER_TEMP/pulso-images"
-      - uses: aquasecurity/trivy-action@a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8 # v0.36.0
-        with:
-          scan-type: config
-          scan-ref: docker
-          severity: HIGH,CRITICAL
-          exit-code: '0'
-      - name: Revisar imágenes publicadas
+          export POSTGRES_PASSWORD=demo DIRECTUS_DB_PASSWORD=demo DIRECTUS_SECRET=demo
+          export DIRECTUS_ADMIN_EMAIL=ci@example.org DIRECTUS_ADMIN_PASSWORD=demo
+          export WEB_HOST=portal.example.org CMS_HOST=cms.example.org ACME_EMAIL=ci@example.org
+          for entorno in dev staging prod; do
+            PULSO_ENV_FILE=.env.example ./scripts/compose.sh "$entorno" config --images
+          done > "$RUNNER_TEMP/pulso-images.raw"
+          sort -u "$RUNNER_TEMP/pulso-images.raw" > "$RUNNER_TEMP/pulso-images"
+          test -s "$RUNNER_TEMP/pulso-images"
+      - name: Analizar vulnerabilidades y bloquear las críticas
         run: |
+          cache=$(mktemp -d)
+          status=0
           while IFS= read -r image; do
             printf '\nEscaneando %s\n' "$image"
-            trivy image --scanners vuln --severity HIGH,CRITICAL --exit-code 0 "$image"
+            docker run --rm -v "$cache:/cache" aquasec/trivy:0.77.0 \
+              --cache-dir /cache image --image-src remote --scanners vuln \
+              --severity HIGH,CRITICAL --exit-code 0 "$image" || status=1
+            docker run --rm -v "$cache:/cache" aquasec/trivy:0.77.0 \
+              --cache-dir /cache image --image-src remote --scanners vuln \
+              --severity CRITICAL --exit-code 1 "$image" || status=1
           done < "$RUNNER_TEMP/pulso-images"
+          exit "$status"
