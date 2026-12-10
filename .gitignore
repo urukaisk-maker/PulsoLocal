@@ -6,3 +6,4 @@
 /volumes/
 *.dump
 *.sql.gz
+/site/

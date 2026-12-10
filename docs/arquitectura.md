@@ -8,7 +8,7 @@ flowchart LR
     D -->|data_net| P[(PostgreSQL + PostGIS)]
 ```
 
-Caddy sirve el frontend desde `/srv`; la portada puede arrancar aunque la API no esté disponible. Para el portal, sólo `GET /api/noticias` llega a Directus: Caddy fija colección, campos y límite, sin reenviar cookies, autorización ni el query del navegador. Directus mantiene los borradores en una colección privada y aplica su política pública aun cuando se accede desde el dominio editorial, que sirve su panel y su API autenticada. Los navegadores no necesitan CORS para la portada.
+Caddy sirve el frontend desde `/srv`; la portada puede arrancar aunque la API no esté disponible. Para el portal, sólo la consulta de noticias llega a Directus: Caddy fija colección, campos y límite, sin reenviar cookies, autorización ni el query del navegador. Directus mantiene los borradores en una colección privada y aplica su política pública aun cuando se accede desde el dominio editorial, que sirve su panel y su API autenticada. Los navegadores no necesitan CORS para la portada.
 
 | Red | Servicios | Exposición |
 | --- | --- | --- |
