@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Noticias y avisos de tu barrio.">
+  <title>Pulso Local · Lo que pasa cerca</title>
+  <link rel="icon" href="pulso.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="estilos.css">
+  <script src="noticias.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#contenido">Saltar al contenido</a>
+  <header class="cabecera">
+    <div class="contenedor barra">
+      <a class="marca" href="./"><img src="pulso.svg" alt="" width="36" height="36"> Pulso<span>Local</span></a>
+      <nav aria-label="Navegación principal"><a href="#actualidad">Actualidad</a><a href="#proyecto">El proyecto</a></nav>
+      <a class="modo" id="enlace-modo" href="?demo=1">Ver demostración</a>
+    </div>
+  </header>
+  <main id="contenido" class="contenedor">
+    <section class="portada" aria-labelledby="bienvenida">
+      <div class="presentacion">
+        <p class="ceja"><span></span> EL BARRIO, AL DÍA</p>
+        <h1 id="bienvenida">Lo que pasa <em>cerca.</em></h1>
+        <p>Noticias y avisos para saber qué ocurre en tu barrio, sin perderte lo importante.</p>
+        <a class="principal" href="#actualidad">Ver actualidad <span aria-hidden="true">↓</span></a>
+      </div>
+      <div class="foto"><img src="barrio.webp" alt="Calle peatonal arbolada de un barrio mediterráneo" width="1152" height="768"></div>
+    </section>
+
+    <section id="actualidad" aria-labelledby="titulo-actualidad">
+      <div class="seccion-cabeza">
+        <div><p class="ceja">01 / AL DÍA</p><h2 id="titulo-actualidad">Últimas publicaciones</h2></div>
+        <div class="filtros" role="group" aria-label="Filtrar publicaciones" hidden>
+          <button type="button" data-tipo="all" aria-pressed="true">Todas</button>
+          <button type="button" data-tipo="noticia" aria-pressed="false">Noticias</button>
+          <button type="button" data-tipo="aviso" aria-pressed="false">Avisos</button>
+        </div>
+      </div>
+      <p id="modo-demo" class="aviso" hidden>Estás en modo demostración. Estas publicaciones son ficticias.</p>
+      <p id="estado" role="status"></p>
+      <div id="publicaciones" class="publicaciones"></div>
+      <noscript><p>Activa JavaScript para consultar las publicaciones.</p></noscript>
+    </section>
+
+    <section id="proyecto" class="proyecto" aria-labelledby="titulo-proyecto">
+      <div><p class="ceja">02 / EL PROYECTO</p><h2 id="titulo-proyecto">Un punto de encuentro vecinal.</h2></div>
+      <p>Pulso Local empieza con noticias y avisos revisados por un equipo editorial. La agenda, el directorio y el mapa se incorporarán en próximas fases.</p>
+    </section>
+  </main>
+  <footer class="contenedor pie"><span>Pulso Local</span><span>Información de proximidad</span></footer>
+</body>
+</html>

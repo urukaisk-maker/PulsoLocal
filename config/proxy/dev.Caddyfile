@@ -1,0 +1,15 @@
+{
+	admin off
+	auto_https off
+}
+
+import routes.caddy
+import health
+
+:80 {
+	import portal
+}
+
+:8081 {
+	reverse_proxy directus:8055
+}

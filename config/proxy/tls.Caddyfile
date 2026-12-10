@@ -1,0 +1,17 @@
+{
+	admin off
+	email {$ACME_EMAIL}
+}
+
+import routes.caddy
+import health
+
+{$WEB_HOST} {
+	header Strict-Transport-Security "max-age=31536000"
+	import portal
+}
+
+{$CMS_HOST} {
+	header Strict-Transport-Security "max-age=31536000"
+	reverse_proxy directus:8055
+}
