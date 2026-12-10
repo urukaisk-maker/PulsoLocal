@@ -33,11 +33,22 @@ jobs:
           status=0
           while IFS= read -r image; do
             printf '\nEscaneando %s\n' "$image"
-            docker run --rm -v "$cache:/cache" aquasec/trivy:0.77.0 \
+            if ! docker run --rm -v "$cache:/cache" aquasec/trivy:0.77.0 \
               --cache-dir /cache image --image-src remote --scanners vuln \
-              --severity HIGH,CRITICAL --exit-code 0 "$image" || status=1
-            docker run --rm -v "$cache:/cache" aquasec/trivy:0.77.0 \
-              --cache-dir /cache image --image-src remote --scanners vuln \
-              --severity CRITICAL --exit-code 1 "$image" || status=1
+              --severity HIGH,CRITICAL --format json "$image" > "$RUNNER_TEMP/trivy.json" 2> "$RUNNER_TEMP/trivy.log"; then
+              cat "$RUNNER_TEMP/trivy.log" >&2
+              detalle=$(grep -E 'FATAL|docker:|^Error' "$RUNNER_TEMP/trivy.log" | tail -1 || true)
+              printf '::error::No se pudo escanear %s. %s\n' "$image" "${detalle//%/%25}"
+              status=1
+              continue
+            fi
+            jq -r '.Results[]?.Vulnerabilities[]? | [.Severity, .VulnerabilityID, .PkgName, .InstalledVersion, .FixedVersion] | @tsv' \
+              "$RUNNER_TEMP/trivy.json"
+            criticas=$(jq -r '[.Results[]?.Vulnerabilities[]? | select(.Severity == "CRITICAL") | .VulnerabilityID] | unique | join(", ")' \
+              "$RUNNER_TEMP/trivy.json")
+            if [[ -n "$criticas" ]]; then
+              printf '::error::Vulnerabilidades críticas en %s: %s\n' "$image" "$criticas"
+              status=1
+            fi
           done < "$RUNNER_TEMP/pulso-images"
           exit "$status"

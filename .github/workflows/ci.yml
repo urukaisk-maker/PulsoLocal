@@ -37,14 +37,28 @@ jobs:
             ./scripts/compose.sh "$entorno" config --format json | python3 scripts/validar-compose.py "$entorno"
             ./scripts/compose.sh "$entorno" run --rm --no-deps gateway caddy validate --config /etc/caddy/Caddyfile
           done
-      - name: Probar arranque, publicación y red
+      - name: Arrancar contenedores
         run: |
-          ./scripts/compose.sh dev up -d --wait --wait-timeout 240
+          if ! ./scripts/compose.sh dev up -d --wait --wait-timeout 240 > "$RUNNER_TEMP/arranque.log" 2>&1; then
+            cat "$RUNNER_TEMP/arranque.log"
+            while IFS= read -r line; do
+              printf '::error::%s\n' "${line//%/%25}"
+            done < <(grep -Ei 'error |unhealthy|dependency failed|not found' "$RUNNER_TEMP/arranque.log" | tail -5)
+            exit 1
+          fi
+      - name: Probar publicación y red
+        run: |
           set -a
           # shellcheck disable=SC1091
           source "$PULSO_ENV_FILE"
           set +a
-          node scripts/test-integracion.mjs
+          if ! node scripts/test-integracion.mjs > "$RUNNER_TEMP/publicacion.log" 2>&1; then
+            cat "$RUNNER_TEMP/publicacion.log"
+            while IFS= read -r line; do
+              printf '::error::%s\n' "${line//%/%25}"
+            done < <(grep -E '^(AssertionError|TypeError):' "$RUNNER_TEMP/publicacion.log" | head -5)
+            exit 1
+          fi
           db=(./scripts/compose.sh dev exec -T --user postgres postgres)
           test "$("${db[@]}" psql -U postgres -d pulsolocal -Atc 'SELECT PostGIS_Version()' | cut -d. -f1)" = 3
           test "$("${db[@]}" psql -U postgres -d pulsolocal -Atc "SELECT rolsuper FROM pg_roles WHERE rolname='directus_app'")" = f
