@@ -64,6 +64,9 @@ jobs:
               "$RUNNER_TEMP/trivy.json")
             if [[ -n "$criticas" ]]; then
               printf '::error::Vulnerabilidades críticas en %s: %s\n' "$image" "$criticas"
+              while IFS= read -r hallazgo; do
+                printf '::notice::%s (CVE, paquete, instalada, corregida, objetivo): %s\n' "$image" "${hallazgo//%/%25}"
+              done < <(jq -r '.Results[]? | .Target as $target | .Vulnerabilities[]? | select(.Severity == "CRITICAL") | [.VulnerabilityID, .PkgName, .InstalledVersion, (.FixedVersion // ""), $target] | @tsv' "$RUNNER_TEMP/trivy.json")
               printf '| `%s` | Bloqueada | %s |\n' "$image" "$criticas" >> "$GITHUB_STEP_SUMMARY"
               status=1
             else
