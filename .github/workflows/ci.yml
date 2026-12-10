@@ -48,11 +48,7 @@ jobs:
           fi
       - name: Probar publicación y red
         run: |
-          set -a
-          # shellcheck disable=SC1091
-          source "$PULSO_ENV_FILE"
-          set +a
-          if ! node scripts/test-integracion.mjs > "$RUNNER_TEMP/publicacion.log" 2>&1; then
+          if ! node --env-file "$PULSO_ENV_FILE" scripts/test-integracion.mjs > "$RUNNER_TEMP/publicacion.log" 2>&1; then
             cat "$RUNNER_TEMP/publicacion.log"
             while IFS= read -r line; do
               printf '::error::%s\n' "${line//%/%25}"
@@ -87,7 +83,17 @@ jobs:
             "SELECT count(*) FROM pg_database WHERE datname = 'pulsolocal_restore_corrupt'")" = 0
       - name: Mostrar diagnóstico si falla
         if: failure()
-        run: ./scripts/compose.sh dev logs --tail 80
+        run: |
+          ./scripts/compose.sh dev logs --no-color --tail 80 > "$RUNNER_TEMP/compose.log"
+          while IFS='=' read -r clave valor; do
+            case "$clave" in
+              *_PASSWORD|*_SECRET) sed -i "s/$valor/[oculto]/g" "$RUNNER_TEMP/compose.log" ;;
+            esac
+          done < "$PULSO_ENV_FILE"
+          cat "$RUNNER_TEMP/compose.log"
+          while IFS= read -r line; do
+            printf '::error::%s\n' "${line//%/%25}"
+          done < <(grep -Ei '(directus|postgres)-1.*(error|fatal|EROFS|EACCES|read-only|denied|failed)' "$RUNNER_TEMP/compose.log" | cut -c1-360 | sort -u | tail -10)
       - name: Eliminar datos de prueba
         if: always()
         run: ./scripts/compose.sh dev down -v --remove-orphans
