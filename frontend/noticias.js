@@ -1,6 +1,7 @@
 'use strict';
 
-const demo = new URLSearchParams(location.search).get('demo') === '1';
+const soloDemo = document.documentElement.dataset.mode === 'pages';
+const demo = soloDemo || new URLSearchParams(location.search).get('demo') === '1';
 const estado = document.querySelector('#estado');
 const publicaciones = document.querySelector('#publicaciones');
 const filtros = document.querySelector('.filtros');
@@ -37,7 +38,7 @@ function mostrar(tipo) {
     ? 'Aún no hay publicaciones.' : 'No hay publicaciones de este tipo.';
 }
 
-if (demo) {
+if (demo && !soloDemo) {
   document.querySelector('#modo-demo').hidden = false;
   const enlace = document.querySelector('#enlace-modo');
   enlace.textContent = 'Salir de la demostración';
@@ -50,7 +51,7 @@ botones.forEach(boton => boton.addEventListener('click', () => {
 }));
 
 estado.textContent = 'Cargando publicaciones…';
-fetch(demo ? 'demo.json' : '/api/noticias')
+fetch(demo ? './demo.json' : document.documentElement.dataset.feed)
   .then(respuesta => {
     if (!respuesta.ok) throw new Error('Servicio no disponible');
     return respuesta.json();

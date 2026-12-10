@@ -1,0 +1,30 @@
+site_name: Pulso Local · Documentación
+site_url: https://urukaisk-maker.github.io/PulsoLocal/docs/
+repo_url: https://github.com/urukaisk-maker/PulsoLocal
+theme:
+  name: material
+  language: es
+  font: false
+  custom_dir: docs-theme
+plugins:
+  - search:
+      lang: es
+markdown_extensions:
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+nav:
+  - Inicio: index.md
+  - Arquitectura: arquitectura.md
+  - Despliegue: despliegue.md
+  - Seguridad: seguridad.md
+  - Copias y recuperación: backups-y-recuperacion.md
+  - Runbook: runbook-incidencias.md
+  - Decisiones (ADR):
+      - Base del MVP: adr/0001-mvp-compose.md
+      - Validación y restauración: adr/0002-validacion-y-restauracion.md
+      - Moderación editorial: adr/0003-separar-borradores-y-publicadas.md
+      - Evaluación de imágenes: adr/0004-bloqueo-de-imagenes-criticas.md
+      - Demostración estática: adr/0005-demo-estatica.md

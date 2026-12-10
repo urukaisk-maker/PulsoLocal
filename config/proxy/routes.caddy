@@ -28,6 +28,11 @@
 		}
 	}
 
+	handle /demo.json {
+		root * /seeds
+		file_server
+	}
+
 	handle /api/* {
 		respond 404
 	}

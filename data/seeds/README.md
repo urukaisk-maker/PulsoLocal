@@ -1,3 +1,5 @@
 # Datos ficticios
 
-La única muestra de noticias vive en [`frontend/demo.json`](../../frontend/demo.json). La portada la lee sólo al activar `?demo=1`. No se inserta en Directus y no debe importarse en producción.
+[`demo.json`](demo.json) es el único origen de los registros de ejemplo. Caddy sirve el archivo para la demo local. Pages genera su propia copia estática con `scripts/seed-noticias.py --demo`. No se inserta nada en Directus de forma automática.
+
+Para introducir los ejemplos en un Directus de desarrollo, genera un array importable con `python3 scripts/seed-noticias.py > noticias-ejemplo.json` e impórtalo en `noticias_publicadas`. No uses este archivo en staging ni producción.
