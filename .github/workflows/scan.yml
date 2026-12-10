@@ -5,6 +5,11 @@ on:
   schedule:
     - cron: '34 4 * * 2'
   workflow_dispatch:
+    inputs:
+      compare_official_images:
+        description: Comparar también variantes oficiales sin cambiar Compose
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -18,6 +23,8 @@ jobs:
         with:
           persist-credentials: false
       - name: Obtener referencias de los tres entornos
+        env:
+          COMPARE_OFFICIAL_IMAGES: ${{ inputs.compare_official_images }}
         run: |
           export POSTGRES_PASSWORD=demo DIRECTUS_DB_PASSWORD=demo DIRECTUS_SECRET=demo
           export DIRECTUS_ADMIN_EMAIL=ci@example.org DIRECTUS_ADMIN_PASSWORD=demo
@@ -25,20 +32,29 @@ jobs:
           for entorno in dev staging prod; do
             PULSO_ENV_FILE=.env.example ./scripts/compose.sh "$entorno" config --images
           done > "$RUNNER_TEMP/pulso-images.raw"
+          if [[ "$COMPARE_OFFICIAL_IMAGES" == true ]]; then
+            printf '%s\n' postgis/postgis:17-3.7-alpine postgis/postgis:18-3.7-alpine \
+              directus/directus:12.7.0-dhi >> "$RUNNER_TEMP/pulso-images.raw"
+          fi
           sort -u "$RUNNER_TEMP/pulso-images.raw" > "$RUNNER_TEMP/pulso-images"
           test -s "$RUNNER_TEMP/pulso-images"
       - name: Analizar vulnerabilidades y bloquear las críticas
         run: |
           cache=$(mktemp -d)
           status=0
+          {
+            printf '### Escaneo de imágenes (linux/amd64)\n\n'
+            printf '| Imagen | Resultado | Críticas |\n| --- | --- | --- |\n'
+          } >> "$GITHUB_STEP_SUMMARY"
           while IFS= read -r image; do
             printf '\nEscaneando %s\n' "$image"
             if ! docker run --rm -v "$cache:/cache" aquasec/trivy:0.77.0 \
-              --cache-dir /cache image --image-src remote --scanners vuln \
+              --cache-dir /cache image --image-src remote --platform linux/amd64 --scanners vuln \
               --severity HIGH,CRITICAL --format json "$image" > "$RUNNER_TEMP/trivy.json" 2> "$RUNNER_TEMP/trivy.log"; then
               cat "$RUNNER_TEMP/trivy.log" >&2
               detalle=$(grep -E 'FATAL|docker:|^Error' "$RUNNER_TEMP/trivy.log" | tail -1 || true)
               printf '::error::No se pudo escanear %s. %s\n' "$image" "${detalle//%/%25}"
+              printf '| `%s` | Error de escaneo | — |\n' "$image" >> "$GITHUB_STEP_SUMMARY"
               status=1
               continue
             fi
@@ -48,7 +64,11 @@ jobs:
               "$RUNNER_TEMP/trivy.json")
             if [[ -n "$criticas" ]]; then
               printf '::error::Vulnerabilidades críticas en %s: %s\n' "$image" "$criticas"
+              printf '| `%s` | Bloqueada | %s |\n' "$image" "$criticas" >> "$GITHUB_STEP_SUMMARY"
               status=1
+            else
+              printf '::notice::Sin críticas en %s\n' "$image"
+              printf '| `%s` | Sin críticas | — |\n' "$image" >> "$GITHUB_STEP_SUMMARY"
             fi
           done < "$RUNNER_TEMP/pulso-images"
           exit "$status"
