@@ -1,0 +1,66 @@
+name: Validar Pulso Local
+
+on:
+  pull_request:
+  push:
+    branches: [master, main, develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      PULSO_ENV_FILE: .env.ci
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Crear configuración desechable
+        run: |
+          umask 077
+          {
+            printf 'POSTGRES_PASSWORD=%s\n' "$(openssl rand -hex 32)"
+            printf 'DIRECTUS_DB_PASSWORD=%s\n' "$(openssl rand -hex 32)"
+            printf 'DIRECTUS_SECRET=%s\n' "$(openssl rand -hex 32)"
+            printf 'DIRECTUS_ADMIN_EMAIL=ci@example.org\n'
+            printf 'DIRECTUS_ADMIN_PASSWORD=%s\n' "$(openssl rand -hex 32)"
+            printf 'WEB_HOST=portal.example.org\nCMS_HOST=cms.example.org\nACME_EMAIL=ci@example.org\n'
+          } > "$PULSO_ENV_FILE"
+      - name: Validar Compose y Caddy
+        run: |
+          for entorno in dev staging prod; do
+            ./scripts/compose.sh "$entorno" config -q
+            ./scripts/compose.sh "$entorno" run --rm --no-deps gateway caddy validate --config /etc/caddy/Caddyfile
+          done
+          bash -n scripts/compose.sh
+          bash -n scripts/backup-postgres.sh
+          bash -n scripts/verificar-copia.sh
+          bash -n config/postgres/20-directus-role.sh
+          node --check frontend/noticias.js
+      - name: Probar arranque, publicación y red
+        run: |
+          ./scripts/compose.sh dev up -d --wait --wait-timeout 240
+          set -a
+          source "$PULSO_ENV_FILE"
+          set +a
+          node scripts/test-integracion.mjs
+          db=(./scripts/compose.sh dev exec -T --user postgres postgres)
+          test "$("${db[@]}" psql -U postgres -d pulsolocal -Atc 'SELECT PostGIS_Version()' | cut -d. -f1)" = 3
+          test "$("${db[@]}" psql -U postgres -d pulsolocal -Atc "SELECT rolsuper FROM pg_roles WHERE rolname='directus_app'")" = f
+          test "$(docker inspect --format '{{len .HostConfig.PortBindings}}' "$(./scripts/compose.sh dev ps -q postgres)")" = 0
+      - name: Probar copia y restauración en base separada
+        run: |
+          archivo=$(./scripts/backup-postgres.sh dev "$RUNNER_TEMP/pulso-backup")
+          db=(./scripts/compose.sh dev exec -T --user postgres postgres)
+          ./scripts/verificar-copia.sh dev "$archivo" pulsolocal_restore
+          test "$("${db[@]}" psql -U postgres -d pulsolocal_restore -Atc 'SELECT count(*) FROM noticias')" = 2
+      - name: Mostrar diagnóstico si falla
+        if: failure()
+        run: ./scripts/compose.sh dev logs --tail 80
+      - name: Eliminar datos de prueba
+        if: always()
+        run: ./scripts/compose.sh dev down -v --remove-orphans

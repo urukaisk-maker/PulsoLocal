@@ -1,0 +1,8 @@
+# Se carga después de compose.prod.yml: mismos servicios y TLS, menos recursos.
+services:
+  directus:
+    mem_limit: 768m
+    cpus: 0.75
+  postgres:
+    mem_limit: 768m
+    cpus: 0.75

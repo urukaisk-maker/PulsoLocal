@@ -1,0 +1,30 @@
+services:
+  gateway:
+    restart: unless-stopped
+    mem_limit: 256m
+    cpus: 0.5
+    ports:
+      - '80:80'
+      - '443:443'
+      - '443:443/udp'
+    environment:
+      WEB_HOST: ${WEB_HOST:?Configura WEB_HOST}
+      CMS_HOST: ${CMS_HOST:?Configura CMS_HOST}
+      ACME_EMAIL: ${ACME_EMAIL:?Configura ACME_EMAIL}
+    volumes:
+      - ../config/proxy/tls.Caddyfile:/etc/caddy/Caddyfile:ro
+      - ../config/proxy/routes.caddy:/etc/caddy/routes.caddy:ro
+
+  directus:
+    restart: unless-stopped
+    mem_limit: 1280m
+    cpus: 1.0
+    environment:
+      PUBLIC_URL: https://${CMS_HOST:?Configura CMS_HOST}
+      SESSION_COOKIE_SECURE: 'true'
+      REFRESH_TOKEN_COOKIE_SECURE: 'true'
+
+  postgres:
+    restart: unless-stopped
+    mem_limit: 1280m
+    cpus: 1.0

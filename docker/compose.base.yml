@@ -1,0 +1,88 @@
+services:
+  gateway:
+    image: caddy:2.11.9-alpine
+    networks: [public_net, app_net]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    sysctls:
+      net.ipv4.ip_unprivileged_port_start: 0
+    volumes:
+      - ../frontend:/srv:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, 'http://127.0.0.1:2016/healthz']
+      interval: 15s
+      timeout: 3s
+      retries: 5
+
+  directus:
+    image: directus/directus:12.7.0
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DB_CLIENT: pg
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_DATABASE: pulsolocal
+      DB_USER: directus_app
+      DB_PASSWORD: ${DIRECTUS_DB_PASSWORD:?Completa DIRECTUS_DB_PASSWORD}
+      SECRET: ${DIRECTUS_SECRET:?Completa DIRECTUS_SECRET}
+      ADMIN_EMAIL: ${DIRECTUS_ADMIN_EMAIL:?Completa DIRECTUS_ADMIN_EMAIL}
+      ADMIN_PASSWORD: ${DIRECTUS_ADMIN_PASSWORD:?Completa DIRECTUS_ADMIN_PASSWORD}
+      CORS_ENABLED: 'false'
+      TELEMETRY: 'false'
+      RATE_LIMITER_GLOBAL_ENABLED: 'true'
+      RATE_LIMITER_GLOBAL_POINTS: 300
+      RATE_LIMITER_GLOBAL_DURATION: 1
+      PM2_HOME: /tmp/pm2
+      TEMP_PATH: /tmp/directus
+      MCP_ENABLED: 'false'
+    networks: [app_net, data_net]
+    volumes:
+      - uploads:/directus/uploads
+    tmpfs:
+      - /tmp:mode=1777
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:8055/server/health').then(r => { if (!r.ok) process.exit(1) }).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      start_period: 60s
+      retries: 12
+
+  postgres:
+    image: postgis/postgis:17-3.7
+    environment:
+      POSTGRES_DB: pulsolocal
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Completa POSTGRES_PASSWORD}
+      DIRECTUS_DB_PASSWORD: ${DIRECTUS_DB_PASSWORD:?Completa DIRECTUS_DB_PASSWORD}
+    networks: [data_net]
+    security_opt: [no-new-privileges:true]
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+      - ../config/postgres/20-directus-role.sh:/docker-entrypoint-initdb.d/20-directus-role.sh:ro
+    healthcheck:
+      # El servidor temporal del entrypoint no atiende por TCP.
+      test: [CMD, pg_isready, -h, 127.0.0.1, -U, postgres, -d, pulsolocal]
+      interval: 5s
+      timeout: 5s
+      start_period: 30s
+      retries: 20
+
+networks:
+  public_net:
+  app_net:
+    internal: true
+  data_net:
+    internal: true
+
+volumes:
+  pg_data:
+  uploads:
+  caddy_data:
+  caddy_config:

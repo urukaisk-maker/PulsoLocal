@@ -1,0 +1,28 @@
+{
+  "data": [
+    {
+      "id": 1,
+      "titulo": "El mercado de proximidad vuelve a la plaza",
+      "resumen": "Productores y comercios del barrio montarán sus puestos el sábado por la mañana.",
+      "tipo": "noticia",
+      "barrio": "La Vila",
+      "fecha": "2026-12-09"
+    },
+    {
+      "id": 2,
+      "titulo": "Corte de agua por mantenimiento",
+      "resumen": "El jueves se interrumpirá el suministro entre las 9 y las 12 h en el entorno de la calle Mayor.",
+      "tipo": "aviso",
+      "barrio": "Centro",
+      "fecha": "2026-12-08"
+    },
+    {
+      "id": 3,
+      "titulo": "La biblioteca amplía su horario de estudio",
+      "resumen": "La sala de lectura abrirá hasta las 21 h de lunes a viernes durante el próximo mes.",
+      "tipo": "noticia",
+      "barrio": "La Estación",
+      "fecha": "2026-12-06"
+    }
+  ]
+}
