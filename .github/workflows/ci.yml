@@ -37,27 +37,40 @@ jobs:
             ./scripts/compose.sh "$entorno" config --format json | python3 scripts/validar-compose.py "$entorno"
             ./scripts/compose.sh "$entorno" run --rm --no-deps gateway caddy validate --config /etc/caddy/Caddyfile
           done
-      - name: Probar arranque, publicación y red
+      - name: Arrancar contenedores
         run: |
-          ./scripts/compose.sh dev up -d --wait --wait-timeout 240
-          set -a
-          # shellcheck disable=SC1091
-          source "$PULSO_ENV_FILE"
-          set +a
-          node scripts/test-integracion.mjs
+          if ! ./scripts/compose.sh dev up -d --wait --wait-timeout 240 > "$RUNNER_TEMP/arranque.log" 2>&1; then
+            cat "$RUNNER_TEMP/arranque.log"
+            while IFS= read -r line; do
+              printf '::error::%s\n' "${line//%/%25}"
+            done < <(grep -Ei 'error |unhealthy|dependency failed|not found' "$RUNNER_TEMP/arranque.log" | tail -5)
+            exit 1
+          fi
+      - name: Probar publicación y red
+        run: |
+          if ! node --env-file "$PULSO_ENV_FILE" scripts/test-integracion.mjs > "$RUNNER_TEMP/publicacion.log" 2>&1; then
+            cat "$RUNNER_TEMP/publicacion.log"
+            while IFS= read -r line; do
+              printf '::error::%s\n' "${line//%/%25}"
+            done < <(grep -E '^(AssertionError|TypeError|Error|AggregateError)' "$RUNNER_TEMP/publicacion.log" | head -5)
+            exit 1
+          fi
           db=(./scripts/compose.sh dev exec -T --user postgres postgres)
-          test "$("${db[@]}" psql -U postgres -d pulsolocal -Atc 'SELECT PostGIS_Version()' | cut -d. -f1)" = 3
-          test "$("${db[@]}" psql -U postgres -d pulsolocal -Atc "SELECT rolsuper FROM pg_roles WHERE rolname='directus_app'")" = f
-          test "$(docker inspect --format '{{len .HostConfig.PortBindings}}' "$(./scripts/compose.sh dev ps -q postgres)")" = 0
+          test "$("${db[@]}" psql -U postgres -d pulsolocal -Atc 'SELECT PostGIS_Version()' | cut -d. -f1)" = 3 \
+            || { echo '::error::PostGIS no disponible con la versión esperada'; exit 1; }
+          test "$("${db[@]}" psql -U postgres -d pulsolocal -Atc "SELECT rolsuper FROM pg_roles WHERE rolname='directus_app'")" = f \
+            || { echo '::error::No se encontró el rol de Directus sin privilegios elevados'; exit 1; }
+          test "$(docker inspect --format '{{len .HostConfig.PortBindings}}' "$(./scripts/compose.sh dev ps -q postgres)")" = 0 \
+            || { echo '::error::PostgreSQL publica puertos'; exit 1; }
       - name: Probar copia y restauración en base separada
         run: |
           archivo=$(./scripts/backup-postgres.sh dev "$RUNNER_TEMP/pulso-backup")
           db=(./scripts/compose.sh dev exec -T --user postgres postgres)
           ./scripts/verificar-copia.sh dev "$archivo" pulsolocal_restore
           test "$("${db[@]}" psql -U postgres -d pulsolocal_restore -Atc \
-            'SELECT estado FROM noticias ORDER BY estado')" = $'borrador\npublicado'
+            'SELECT (SELECT count(*) FROM noticias_borradores), (SELECT count(*) FROM noticias_publicadas)')" = '1|1'
           test "$("${db[@]}" psql -U postgres -d pulsolocal_restore -Atc \
-            "SELECT tableowner FROM pg_tables WHERE schemaname = 'public' AND tablename = 'noticias'")" = directus_app
+            "SELECT tableowner FROM pg_tables WHERE schemaname = 'public' AND tablename = 'noticias_publicadas'")" = directus_app
           test "$("${db[@]}" psql -U postgres -d postgres -Atc \
             "SELECT has_database_privilege('directus_app','pulsolocal_restore','CONNECT')")" = f
           if ./scripts/verificar-copia.sh dev "$archivo" pulsolocal_restore; then
@@ -73,7 +86,17 @@ jobs:
             "SELECT count(*) FROM pg_database WHERE datname = 'pulsolocal_restore_corrupt'")" = 0
       - name: Mostrar diagnóstico si falla
         if: failure()
-        run: ./scripts/compose.sh dev logs --tail 80
+        run: |
+          ./scripts/compose.sh dev logs --no-color --tail 80 > "$RUNNER_TEMP/compose.log"
+          while IFS='=' read -r clave valor; do
+            case "$clave" in
+              *_PASSWORD|*_SECRET) sed -i "s/$valor/[oculto]/g" "$RUNNER_TEMP/compose.log" ;;
+            esac
+          done < "$PULSO_ENV_FILE"
+          cat "$RUNNER_TEMP/compose.log"
+          while IFS= read -r line; do
+            printf '::error::%s\n' "${line//%/%25}"
+          done < <(grep -Ei '(directus|postgres)-1.*(error|fatal|EROFS|EACCES|read-only|denied|failed)' "$RUNNER_TEMP/compose.log" | cut -c1-360 | sort -u | tail -10)
       - name: Eliminar datos de prueba
         if: always()
         run: ./scripts/compose.sh dev down -v --remove-orphans

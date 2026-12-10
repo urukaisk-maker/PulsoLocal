@@ -20,7 +20,7 @@
 	}
 	handle @news {
 		# Sustituye la consulta completa; no se aceptan filtros ni tokens del cliente.
-		rewrite * /items/noticias?fields=id,titulo,resumen,tipo,barrio,fecha&filter[estado][_eq]=publicado&sort=-fecha,-id&limit=30
+		rewrite * /items/noticias_publicadas?fields=id,titulo,resumen,tipo,barrio,fecha&sort=-fecha,-id&limit=30
 		reverse_proxy directus:8055 {
 			header_up -Authorization
 			header_up -Cookie

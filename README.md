@@ -7,7 +7,7 @@ Plataforma hiperlocal para barrios, ciudades y comarcas. Esta primera versión r
 1. Instala Docker Engine o Docker Desktop con **Docker Compose v2**. La imagen PostGIS seleccionada es `amd64`; en ARM, usa un host `amd64` o un entorno con emulación `amd64` ya configurada.
 2. Copia `.env.example` a `.env` con permisos restringidos: `install -m 600 .env.example .env`. Rellena el correo de administración y genera un valor distinto para cada contraseña y secreto con `openssl rand -hex 32`.
 3. Ejecuta `./scripts/compose.sh dev up -d --wait`. Consulta `./scripts/compose.sh dev ps` para ver el estado.
-4. Entra en el [panel editorial](http://localhost:8081/admin). Crea la colección `noticias`, limita los permisos públicos y publica una primera entrada siguiendo la [guía de Directus](config/directus/README.md). **El esquema no se importa automáticamente**.
+4. Entra en el [panel editorial](http://localhost:8081/admin). Crea las colecciones editoriales, limita los permisos públicos y publica una primera entrada siguiendo la [guía de Directus](config/directus/README.md). **El esquema no se importa automáticamente**.
 5. Abre la [portada](http://localhost:8080). Usa [Ver demostración](http://localhost:8080/?demo=1) para probar los filtros con publicaciones ficticias, incluso antes de configurar la colección.
 
 Desarrollo publica los puertos del proxy sólo en el equipo local. Para parar sin perder datos: `./scripts/compose.sh dev down`. No añadas `-v` si quieres conservarlos.

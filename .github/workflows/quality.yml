@@ -19,7 +19,13 @@ jobs:
           persist-credentials: false
       - name: Validar GitHub Actions
         run: |
-          docker run --rm -v "$PWD:/repo:ro" -w /repo rhysd/actionlint:1.7.12 -color
+          if ! docker run --rm -v "$PWD:/repo:ro" -w /repo rhysd/actionlint:1.7.12 -no-color > "$RUNNER_TEMP/actionlint.log" 2>&1; then
+            cat "$RUNNER_TEMP/actionlint.log"
+            while IFS= read -r line; do
+              printf '::error::%s\n' "${line//%/%25}"
+            done < <(grep -E '^\.github|^docker:|^Error' "$RUNNER_TEMP/actionlint.log" | head -10)
+            exit 1
+          fi
       - name: Validar scripts Bash y JavaScript
         run: |
           docker run --rm -v "$PWD:/mnt:ro" koalaman/shellcheck:v0.12.0 \
