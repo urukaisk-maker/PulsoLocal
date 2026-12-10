@@ -33,35 +33,30 @@ const login = await directus('/auth/login', {
 token = login.access_token;
 assert.ok(token);
 const field = (name, type) => ({ field: name, type, schema: {}, meta: {} });
-await directus('/collections', {
-  collection: 'noticias',
-  meta: {},
-  schema: {},
-  fields: [field('titulo', 'string'), field('resumen', 'text'), field('tipo', 'string'),
-    field('barrio', 'string'), field('fecha', 'date'), field('estado', 'string'), field('nota_interna', 'string')],
-});
+const campos = [field('titulo', 'string'), field('resumen', 'text'), field('tipo', 'string'),
+  field('barrio', 'string'), field('fecha', 'date')];
+await directus('/collections', { collection: 'noticias_publicadas', meta: {}, schema: {}, fields: campos });
+await directus('/collections', { collection: 'noticias_borradores', meta: {}, schema: {},
+  fields: [...campos, field('nota_interna', 'string')] });
 const policies = await directus('/policies?filter[name][_eq]=%24t%3Apublic_label');
 assert.equal(policies.length, 1);
-const publicFields = ['id', 'titulo', 'resumen', 'tipo', 'barrio', 'fecha', 'estado'];
 await directus('/permissions', {
   policy: policies[0].id,
-  collection: 'noticias',
+  collection: 'noticias_publicadas',
   action: 'read',
-  fields: publicFields,
-  permissions: { estado: { _eq: 'publicado' } },
+  fields: ['*'],
 });
-
 const base = { resumen: 'Texto editorial de prueba.', tipo: 'noticia', barrio: 'Centro', fecha: '2026-12-10' };
-const publicado = await directus('/items/noticias', {
-  ...base, titulo: 'Artículo público', estado: 'publicado', nota_interna: 'Nota no pública',
-});
-await directus('/items/noticias', { ...base, titulo: 'Artículo pendiente', estado: 'borrador' });
+const publicado = await directus('/items/noticias_publicadas', { ...base, titulo: 'Artículo público' });
+await directus('/items/noticias_borradores', { ...base, titulo: 'Artículo pendiente', nota_interna: 'Nota no pública' });
 
-const cmsPublico = await fetch(`${cms}/items/noticias?fields=*`);
+const cmsPublico = await fetch(`${cms}/items/noticias_publicadas?fields=*`);
 assert.equal(cmsPublico.status, 200, 'Lectura anónima de noticias en Directus');
 const { data: resultadosCms } = await cmsPublico.json();
 assert.deepEqual(resultadosCms.map(({ id }) => id), [publicado.id]);
 assert.equal('nota_interna' in resultadosCms[0], false);
+const cmsPrivado = await fetch(`${cms}/items/noticias_borradores`);
+assert.equal(cmsPrivado.status, 403, 'Los borradores no son visibles sin sesión');
 
 const resultado = await fetch(`${web}/api/noticias?fields=*&limit=0&access_token=${encodeURIComponent(token)}`, {
   headers: { Authorization: `Bearer ${token}`, Cookie: `directus_session_token=${token}` },

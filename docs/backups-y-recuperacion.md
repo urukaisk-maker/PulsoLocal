@@ -25,7 +25,7 @@ Usa un host o una instancia **desechable y aislada** con la misma versión de Po
 ./scripts/compose.sh dev up -d --wait postgres
 ./scripts/verificar-copia.sh dev /ruta/segura/copia.dump pulsolocal_restore
 ./scripts/compose.sh dev exec -T --user postgres postgres \
-  psql -U postgres -d pulsolocal_restore -c 'SELECT estado, count(*) FROM noticias GROUP BY estado;'
+  psql -U postgres -d pulsolocal_restore -c 'SELECT (SELECT count(*) FROM noticias_borradores), (SELECT count(*) FROM noticias_publicadas);'
 ```
 
 Si falla la restauración, la base nueva queda para diagnóstico; usa otro nombre permitido o elimina la base de prueba una vez revisada. Para un simulacro completo, concede `CONNECT` explícitamente al rol de Directus en esa base de prueba y conecta una instancia **aislada** a ella, recupera los archivos asociados si los hay y revisa acceso editorial, registros públicos e imágenes. No valides contraseñas de usuarios reales en un entorno compartido. Registra fecha, revisión, copia, tiempo, retraso de datos y resultado (sin secretos); elimina la copia de prueba según retención. En un incidente real, cambia tráfico sólo tras verificar la restauración, los permisos y la rotación de credenciales si procede.

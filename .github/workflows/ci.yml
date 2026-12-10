@@ -68,9 +68,9 @@ jobs:
           db=(./scripts/compose.sh dev exec -T --user postgres postgres)
           ./scripts/verificar-copia.sh dev "$archivo" pulsolocal_restore
           test "$("${db[@]}" psql -U postgres -d pulsolocal_restore -Atc \
-            'SELECT estado FROM noticias ORDER BY estado')" = $'borrador\npublicado'
+            'SELECT (SELECT count(*) FROM noticias_borradores), (SELECT count(*) FROM noticias_publicadas)')" = '1|1'
           test "$("${db[@]}" psql -U postgres -d pulsolocal_restore -Atc \
-            "SELECT tableowner FROM pg_tables WHERE schemaname = 'public' AND tablename = 'noticias'")" = directus_app
+            "SELECT tableowner FROM pg_tables WHERE schemaname = 'public' AND tablename = 'noticias_publicadas'")" = directus_app
           test "$("${db[@]}" psql -U postgres -d postgres -Atc \
             "SELECT has_database_privilege('directus_app','pulsolocal_restore','CONNECT')")" = f
           if ./scripts/verificar-copia.sh dev "$archivo" pulsolocal_restore; then
