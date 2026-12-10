@@ -22,6 +22,9 @@ async function directus(path, body) {
 }
 
 assert.match(await (await fetch(web)).text(), /Pulso.*Local/);
+const demoFixture = await fetch(`${web}/demo.json`);
+assert.equal(demoFixture.status, 200, 'Caddy sirve el fixture de la demo local');
+assert.ok((await demoFixture.json()).data.length > 0);
 assert.equal((await fetch(`${web}/api/server/health`)).status, 404);
 assert.equal((await fetch(`${web}/api/noticias`, { method: 'POST' })).status, 404);
 
